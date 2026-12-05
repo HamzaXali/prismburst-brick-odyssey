@@ -20,6 +20,9 @@
   var acc = 0;
   var last = 0;
   var unbind = null;
+  var audio = null;
+  var hardware = false;
+  var lastBack = 0;
 
   function soundOn() {
     if (progress && progress.settings && progress.settings.sound === false) return false;
@@ -38,7 +41,9 @@
       move: function (x) { if (match && !paused && !match.state.demo) match.movePaddle(x); }
     });
     PB.PTView = PB.PTRenderer.create(ui.canvas);
+    audio = audioApi.create(soundOn);
     window.addEventListener('keydown', onKey);
+    bindHardware();
   }
 
   function onKey(event) {
@@ -84,7 +89,8 @@
     id = id || 1;
     if (!force && id > progress.unlocked) return;
     var level = levels.buildLevel(id);
-    match = gameApi.createMatch(level, { audio: audioApi.create(soundOn), demo: false });
+    if (!audio) audio = audioApi.create(soundOn);
+    match = gameApi.createMatch(level, { audio: audio, demo: false });
     progress.current = level.id;
     progress = store.save(progress);
     paused = false;
@@ -121,6 +127,54 @@
       }
     }
     raf = window.requestAnimationFrame(frame);
+  }
+
+  function onHardwareBack() {
+    if (!ui || !ui.root.classList.contains('pt-open')) return;
+    var now = Date.now();
+    if (now - lastBack < 350) return;
+    lastBack = now;
+    var screen = ui.which();
+    if (screen === 'win' || screen === 'lose') {
+      ui.fillStyles(progress, levels.list());
+      ui.show('styles');
+      paused = true;
+      return;
+    }
+    if (screen === 'pause') {
+      paused = false;
+      ui.show('');
+      return;
+    }
+    if (screen === 'styles') {
+      if (match) { ui.show(''); paused = false; }
+      else close();
+      return;
+    }
+    paused = true;
+    ui.show('pause');
+  }
+
+  function bindHardware() {
+    if (hardware) return;
+    hardware = true;
+    document.addEventListener('visibilitychange', function () {
+      if (!ui || !ui.root.classList.contains('pt-open') || !document.hidden) return;
+      if (ui.which() === '' && match && !match.state.won && !match.state.lost) {
+        paused = true;
+        ui.show('pause');
+      }
+    });
+    document.addEventListener('backbutton', function (event) {
+      if (!ui || !ui.root.classList.contains('pt-open')) return;
+      if (event && event.preventDefault) event.preventDefault();
+      onHardwareBack();
+    }, false);
+    var plugins = window.Capacitor && window.Capacitor.Plugins;
+    var app = plugins && plugins.App;
+    if (app && typeof app.addListener === 'function') {
+      try { app.addListener('backButton', onHardwareBack); } catch (e) { /* web build */ }
+    }
   }
 
   function open() {

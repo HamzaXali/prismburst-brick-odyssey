@@ -182,17 +182,6 @@
     if (nx < left) { nx = left; vx = Math.abs(vx); }
     else if (nx > right) { nx = right; vx = -Math.abs(vx); }
     if (ny < rad) { ny = rad; vy = Math.abs(vy); }
-    var floor = L.blackBottom - rad;
-    if (state.safety > 0) floor -= L.safetyH;
-    if (ny > floor) {
-      if (state.safety > 0) {
-        ny = floor;
-        vy = -Math.abs(vy);
-      } else {
-        killBall(state, i);
-        return;
-      }
-    }
     var hit = firstSolid(state, nx, ny, vx, vy);
     if (hit >= 0) {
       var broke = destroyCell(state, hit);
@@ -201,16 +190,18 @@
       var cx = L.fieldX + (c + 0.5) * L.cell;
       var cy = L.fieldY + (r + 0.5) * L.cell;
       var half = L.cell * 0.5;
+      var gap = rad + 0.35;
       if (!broke) {
-        var side = Math.abs(x - cx) > Math.abs(y - cy);
-        if (side) {
-          vx = x < cx ? -Math.abs(vx) : Math.abs(vx);
-          nx = x < cx ? cx - half - rad - 0.2 : cx + half + rad + 0.2;
-          ny = y + vy * dt;
+        var ivx = vx;
+        var ivy = vy;
+        if (Math.abs(ivx) >= Math.abs(ivy)) {
+          vx = -ivx;
+          nx = ivx > 0 ? cx - half - gap : cx + half + gap;
+          ny = y + ivy * dt;
         } else {
-          vy = y < cy ? -Math.abs(vy) : Math.abs(vy);
-          ny = y < cy ? cy - half - rad - 0.2 : cy + half + rad + 0.2;
-          nx = x + vx * dt;
+          vy = -ivy;
+          ny = ivy > 0 ? cy - half - gap : cy + half + gap;
+          nx = x + ivx * dt;
         }
       } else {
         var glance = state.speed * 0.22;
@@ -224,6 +215,18 @@
         nx = x;
         ny = y;
       }
+    }
+    if (nx < left) { nx = left; vx = Math.abs(vx); }
+    else if (nx > right) { nx = right; vx = -Math.abs(vx); }
+    var barTop = L.blackBottom - L.safetyH;
+    var barLimit = barTop - rad;
+    var deadLine = L.blackBottom - rad;
+    if (state.safety > 0 && (y <= barLimit && ny >= barLimit || ny > barLimit)) {
+      ny = barLimit;
+      vy = -Math.abs(vy);
+    } else if (state.safety <= 0 && ny > deadLine) {
+      killBall(state, i);
+      return;
     }
     var sp = Math.sqrt(vx * vx + vy * vy) || 1;
     var keep = state.speed;

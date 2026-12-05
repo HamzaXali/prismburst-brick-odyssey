@@ -120,10 +120,24 @@ function startServer() {
       PB.PixelTunnel.holdSim = true;
       PB.PixelTunnel.startLevel(1);
       PB.PixelTunnel.setDemo(true);
-      PB.PTGame.addBalls(PB.PixelTunnel.debugState(), 8);
+      PB.PTGame.addBalls(PB.PixelTunnel.debugState(), 16);
       return PB.PixelTunnel.fastForward(6);
     });
     record('a short swarm digs the olive field', dug && dug.demo === true && dug.destroyed > 0 && dug.lost === false, dug);
+    const winCards = await page.evaluate(() => {
+      const state = PB.PixelTunnel.debugState();
+      for (let i = 0; i < state.grid.length; i++) {
+        if (PB.PTLevels.canBreak(state.grid, i)) PB.PTPhysics.destroyCell(state, i);
+      }
+      PB.PixelTunnel.fastForward(0.05);
+      const open = Array.from(document.querySelectorAll('#pt-root .pt-mask')).filter(node => !node.hidden);
+      return {
+        cards: open.length,
+        title: open[0] ? open[0].querySelector('h2').textContent : ''
+      };
+    });
+    record('level complete shows a single Congratulations card',
+      winCards.cards === 1 && winCards.title === 'Congratulations', winCards);
     await page.screenshot({ path: path.join(SHOTS, 'level-01-dig.png') });
 
     const saves = await page.evaluate(() => ({

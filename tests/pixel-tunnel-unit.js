@@ -238,7 +238,7 @@ const grayBefore = [];
 for (let i = 0; i < swarm.state.grid.length; i++) {
   if (swarm.state.grid[i] === CELL.GRAY) grayBefore.push(i);
 }
-game.addBalls(swarm.state, 8);
+game.addBalls(swarm.state, 16);
 for (let s = 0; s < 240; s++) swarm.step(1 / 60);
 const grayOk = grayBefore.every(function (i) { return swarm.state.grid[i] === CELL.GRAY; });
 record('a swarm leaves every gray wall and still digs olive',
@@ -329,6 +329,61 @@ record('version stays 1.6.0 / versionCode 9', pkg.version === '1.6.0' && pkg.and
 const unlock = store.record(store.defaults(), 1, 20, 3, true);
 record('clearing style 1 unlocks style 2 and keeps later styles locked',
   unlock.unlocked === 2 && unlock.levels['1'].cleared === true && unlock.levels['3'] == null);
+
+function dropOntoBarrier(styleId) {
+  const match = game.createMatch(levels.buildLevel(styleId), { demo: false });
+  match.state.safety = cfg.CONFIG.SAFETY_BAR_SEC;
+  const bar = match.state.L.blackBottom - match.state.L.safetyH;
+  const b = match.state.balls;
+  physics.placeBall(match.state, 0, match.state.L.fieldX + 80, bar - match.state.ballR - 2, 0, match.state.speed);
+  let minVy = 0;
+  let escaped = false;
+  for (let s = 0; s < 40; s++) {
+    match.step(1 / 60);
+    if (!b.alive[0]) return { alive: false, y: b.y[0], safety: match.state.safety };
+    if (b.vy[0] < minVy) minVy = b.vy[0];
+    if (b.y[0] > bar) escaped = true;
+  }
+  return { alive: true, escaped: escaped, bounced: minVy < 0, safetyLeft: match.state.safety, y: b.y[0] };
+}
+function droppedWithoutBarrier(styleId) {
+  const match = game.createMatch(levels.buildLevel(styleId), { demo: false });
+  const bar = match.state.L.blackBottom - match.state.L.safetyH;
+  physics.placeBall(match.state, 0, match.state.L.fieldX + 80, bar - match.state.ballR - 2, 0, match.state.speed);
+  for (let s = 0; s < 40; s++) match.step(1 / 60);
+  return match.state.lives < 5;
+}
+const barrier = dropOntoBarrier(1);
+record('the safety bar bounces a falling ball and stays up while the timer runs',
+  barrier.alive && barrier.bounced && !barrier.escaped && barrier.safetyLeft > 2,
+  JSON.stringify(barrier));
+const barrier2 = dropOntoBarrier(12);
+record('the safety bar works the same on another style',
+  barrier2.alive && barrier2.bounced && !barrier2.escaped && barrier2.safetyLeft > 2,
+  JSON.stringify(barrier2));
+record('with the safety bar off, that same drop is lost',
+  droppedWithoutBarrier(1) && droppedWithoutBarrier(12));
+
+const fresh = game.createMatch(levels.buildLevel(1));
+record('a restarted style begins with the safety bar off', fresh.state.safety === 0);
+fresh.state.safety = 3;
+for (let s = 0; s < 30; s++) fresh.step(1 / 60);
+record('hits do not spend the safety bar early', fresh.state.safety > 2);
+
+const wall = game.createMatch(levels.buildLevel(1));
+wall.state.grid.fill(CELL.OPEN);
+const wallIndex = 20 * COLS + 20;
+wall.state.grid[wallIndex] = CELL.GRAY;
+const cellTop = wall.state.L.fieldY + 20 * 8;
+aim(wall, 20, 19, 0, wall.state.speed);
+let crossed = false;
+for (let s = 0; s < 30; s++) {
+  wall.step(1 / 60);
+  if (wall.state.balls.y[0] > cellTop + 8) crossed = true;
+}
+record('a ball that hits a gray wall bounces back and does not pass through',
+  wall.state.grid[wallIndex] === CELL.GRAY && !crossed && wall.state.balls.y[0] < cellTop,
+  'y ' + wall.state.balls.y[0] + ' top ' + cellTop);
 
 const passed = results.filter(r => r.pass).length;
 console.log('\n' + passed + '/' + results.length + ' passed');

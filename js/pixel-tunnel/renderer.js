@@ -121,21 +121,6 @@
       fctx.putImageData(img, 0, 0);
     }
 
-    function star(x, y, rad) {
-      ctx.beginPath();
-      var i, a, m, px, py;
-      for (i = 0; i < 10; i++) {
-        a = -Math.PI / 2 + i * Math.PI / 5;
-        m = i % 2 ? rad * 0.42 : rad;
-        px = x + Math.cos(a) * m;
-        py = y + Math.sin(a) * m;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-    }
-
     function drawPickup(p) {
       var kind = p.kind;
       var col = colors.plus3;
@@ -197,39 +182,6 @@
         if (state.pickups[i].on) drawPickup(state.pickups[i]);
       }
 
-      if (state.won) drawWin();
-    }
-
-    function roundRect(x, y, w, h, rad) {
-      ctx.beginPath();
-      ctx.moveTo(x + rad, y);
-      ctx.arcTo(x + w, y, x + w, y + h, rad);
-      ctx.arcTo(x + w, y + h, x, y + h, rad);
-      ctx.arcTo(x, y + h, x, y, rad);
-      ctx.arcTo(x, y, x + w, y, rad);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    function drawWin() {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(L.fieldX, L.fieldY, L.fieldW, L.fieldH);
-      var w = 280;
-      var h = 168;
-      var x = L.fieldX + (L.fieldW - w) / 2;
-      var y = L.fieldY + (L.fieldH - h) / 2;
-      ctx.fillStyle = CONFIG.PANEL_COLOR;
-      roundRect(x, y, w, h, 16);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.fillText('Congratulations', x + w / 2, y + 42);
-      ctx.font = 'bold 28px sans-serif';
-      ctx.fillText('You win!', x + w / 2, y + 78);
-      ctx.fillStyle = CONFIG.STAR_COLOR;
-      var i;
-      for (i = 0; i < CONFIG.WIN_STARS; i++) star(x + w / 2 + (i - 1) * 36, y + 122, 14);
     }
 
     return { draw: draw, layout: L };

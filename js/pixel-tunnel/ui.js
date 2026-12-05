@@ -35,9 +35,9 @@
       '#pt-root [hidden]{display:none !important}',
       '#pt-root.pt-open{display:block}',
       '#pt-root *{box-sizing:border-box}',
-      '.pt-stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#363636}',
+      '.pt-stage{position:absolute;top:env(safe-area-inset-top);left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;background:#363636}',
       '#pt-canvas{height:100%;width:auto;max-width:100%;background:#363636;touch-action:none;display:block;image-rendering:pixelated}',
-      '.pt-hud{position:absolute;left:0;right:0;bottom:0;height:11%;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px;background:#363636;color:#f3f3f3;font-size:11px}',
+      '.pt-hud{position:absolute;left:0;right:0;bottom:0;min-height:52px;height:calc(52px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px env(safe-area-inset-bottom);background:#363636;color:#f3f3f3;font-size:11px}',
       '.pt-stats{display:flex;gap:8px;white-space:nowrap}',
       '.pt-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}',
       '.pt-btn{background:#2A2A2A;color:#fff;border:1px solid #666;border-radius:6px;padding:4px 6px;font-size:10px;font-weight:700}',
@@ -172,7 +172,19 @@
     }
 
     function setWin(snap) {
-      winSub.textContent = 'You win!    ' + (snap.stars || 3) + ' stars    ' + snap.score;
+      var n = snap.stars || 3;
+      var stars = '';
+      var i;
+      for (i = 0; i < n; i++) stars += '\u2605';
+      winSub.textContent = 'You win!  ' + stars + '   ' + snap.score;
+    }
+
+    function which() {
+      if (!styles.mask.hidden) return 'styles';
+      if (!pause.mask.hidden) return 'pause';
+      if (!win.mask.hidden) return 'win';
+      if (!lose.mask.hidden) return 'lose';
+      return '';
     }
 
     return {
@@ -182,6 +194,7 @@
       fillStyles: fillStyles,
       sync: sync,
       setWin: setWin,
+      which: which,
       open: function () { root.classList.add('pt-open'); },
       close: function () { root.classList.remove('pt-open'); }
     };

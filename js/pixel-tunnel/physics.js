@@ -67,6 +67,68 @@
     b.py[i] = y;
   }
 
+  function overlapsKind(state, x, y, kind) {
+    var L = state.L;
+    var rad = state.ballR;
+    var cell = L.cell;
+    var c0 = ((x - rad - L.fieldX) / cell) | 0;
+    var c1 = ((x + rad - L.fieldX) / cell) | 0;
+    var r0 = ((y - rad - L.fieldY) / cell) | 0;
+    var r1 = ((y + rad - L.fieldY) / cell) | 0;
+    if (c0 < 0) c0 = 0;
+    if (r0 < 0) r0 = 0;
+    if (c1 >= COLS) c1 = COLS - 1;
+    if (r1 >= ROWS) r1 = ROWS - 1;
+    if (c1 < c0 || r1 < r0) return false;
+    var r, c, type;
+    for (r = r0; r <= r1; r++) {
+      for (c = c0; c <= c1; c++) {
+        type = state.grid[r * COLS + c];
+        if (kind != null && type !== kind) continue;
+        if (type === CELL.OPEN) continue;
+        if (circleHitsCell(x, y, rad, c, r, L)) return true;
+      }
+    }
+    return false;
+  }
+
+  function overlapsSolid(state, x, y) {
+    return overlapsKind(state, x, y, null);
+  }
+
+  function overlapsGray(state, x, y) {
+    return overlapsKind(state, x, y, CELL.GRAY);
+  }
+
+  /* Push a spawn point out of any solid cell. Upward first, so a ball that
+   * starts in a floor ledge is placed above that ledge. */
+  function nudgeFree(state, x, y) {
+    if (!overlapsGray(state, x, y)) return { x: x, y: y };
+    var step = state.L.cell * 0.12;
+    var ring, d, nx, ny;
+    var dirs = [
+      [0, -1], [-1, -1], [1, -1], [-1, 0], [1, 0],
+      [0, -2], [-2, -1], [2, -1], [-1, -2], [1, -2]
+    ];
+    for (ring = 1; ring <= 18; ring++) {
+      for (d = 0; d < dirs.length; d++) {
+        nx = x + dirs[d][0] * step * ring;
+        ny = y + dirs[d][1] * step * ring;
+        if (ny < state.ballR) continue;
+        if (!overlapsGray(state, nx, ny)) return { x: nx, y: ny };
+      }
+    }
+    return { x: x, y: y };
+  }
+
+  function spawnBall(state, x, y, vx, vy) {
+    var i = allocBall(state);
+    if (i < 0) return -1;
+    var p = nudgeFree(state, x, y);
+    placeBall(state, i, p.x, p.y, vx, vy);
+    return i;
+  }
+
   function weightedDrop() {
     var w = CONFIG.DROP_WEIGHTS;
     var x = Math.random();
@@ -166,6 +228,40 @@
     return best;
   }
 
+  /* Sample the segment so a fast ball cannot jump through a gray ledge. */
+  function sweepGrayFloor(state, x, y, nx, ny, vy) {
+    var L = state.L;
+    var rad = state.ballR;
+    var cell = L.cell;
+    var prevBottom = y + rad;
+    var nextBottom = ny + rad;
+    if (nextBottom <= prevBottom + 0.01) return null;
+    var steps = Math.ceil((nextBottom - prevBottom) / (cell * 0.5));
+    if (steps < 1) steps = 1;
+    if (steps > 16) steps = 16;
+    var bestTop = 1e9;
+    var s, t, sx, bottom, c0, c1, c, r, top, index;
+    for (s = 1; s <= steps; s++) {
+      t = s / steps;
+      sx = x + (nx - x) * t;
+      bottom = prevBottom + (nextBottom - prevBottom) * t;
+      c0 = ((sx - L.fieldX) / cell) | 0;
+      c1 = c0;
+      r = ((bottom - 0.01 - L.fieldY) / cell) | 0;
+      if (r < 0 || r >= ROWS) continue;
+      if (c0 < 0) c0 = 0;
+      if (c1 >= COLS) c1 = COLS - 1;
+      for (c = c0; c <= c1; c++) {
+        index = r * COLS + c;
+        if (state.grid[index] !== CELL.GRAY) continue;
+        top = L.fieldY + r * cell;
+        if (prevBottom <= top + 0.75 && nextBottom > top && top < bestTop) bestTop = top;
+      }
+    }
+    if (bestTop === 1e9) return null;
+    return { nx: x, ny: bestTop - rad - 0.35, vy: -Math.abs(vy) };
+  }
+
   function substepBall(state, i, dt) {
     var b = state.balls;
     var L = state.L;
@@ -218,10 +314,27 @@
     }
     if (nx < left) { nx = left; vx = Math.abs(vx); }
     else if (nx > right) { nx = right; vx = -Math.abs(vx); }
-    var barTop = L.blackBottom - L.safetyH;
+    var floor = sweepGrayFloor(state, x, y, nx, ny, vy);
+    if (floor) {
+      nx = floor.nx;
+      ny = floor.ny;
+      vy = floor.vy;
+    }
+    var gc = ((nx - L.fieldX) / L.cell) | 0;
+    var gr = ((ny - L.fieldY) / L.cell) | 0;
+    if (gr >= 0 && gr < ROWS && gc >= 0 && gc < COLS && state.grid[gr * COLS + gc] === CELL.GRAY) {
+      var freed = nudgeFree(state, nx, ny);
+      nx = freed.x;
+      ny = freed.y;
+    }
+    var barX0 = L.barrierX != null ? L.barrierX : 0;
+    var barX1 = barX0 + (L.barrierW != null ? L.barrierW : L.canvasW);
+    var barTop = L.barrierTop != null ? L.barrierTop : (L.blackBottom - L.safetyH);
     var barLimit = barTop - rad;
     var deadLine = L.blackBottom - rad;
-    if (state.safety > 0 && (y <= barLimit && ny >= barLimit || ny > barLimit)) {
+    var overBar = nx + rad >= barX0 && nx - rad <= barX1;
+    var crossedBar = (y <= barLimit && ny >= barLimit) || ny > barLimit;
+    if (state.safety > 0 && overBar && crossedBar) {
       ny = barLimit;
       vy = -Math.abs(vy);
     } else if (state.safety <= 0 && ny > deadLine) {
@@ -276,6 +389,10 @@
     allocBall: allocBall,
     killBall: killBall,
     placeBall: placeBall,
+    overlapsSolid: overlapsSolid,
+    overlapsGray: overlapsGray,
+    nudgeFree: nudgeFree,
+    spawnBall: spawnBall,
     destroyCell: destroyCell,
     stepBalls: stepBalls,
     spawnPickup: spawnPickup,

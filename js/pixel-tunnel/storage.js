@@ -153,6 +153,32 @@
     } catch (e3) { /* keep the previous classic save */ }
   }
 
+  function testUnlockAll() {
+    var g = typeof globalThis !== 'undefined' ? globalThis : {};
+    if (g.PRISMBURST_TEST_UNLOCK_ALL === true) return true;
+    if (typeof window !== 'undefined' && window.PRISMBURST_TEST_UNLOCK_ALL === true) return true;
+    var build = typeof window !== 'undefined' && window.PB ? window.PB.BUILD : null;
+    if (build && build.testUnlockAll === true) return true;
+    if (g.PB && g.PB.BUILD && g.PB.BUILD.testUnlockAll === true) return true;
+    return false;
+  }
+
+  /* Read-time view. The saved object is not modified and nothing is written. */
+  function forPlay(progress) {
+    var clean = normalize(progress);
+    if (!testUnlockAll()) return clean;
+    return {
+      v: clean.v,
+      unlocked: LEVELS,
+      current: clean.current,
+      levels: clean.levels,
+      settings: {
+        findEntrance: !!clean.settings.findEntrance,
+        sound: clean.settings.sound !== false
+      }
+    };
+  }
+
   function load() {
     var dedicated = readKey(KEY);
     var merged = merge(dedicated, classicMirror());
@@ -193,6 +219,8 @@
     merge: merge,
     load: load,
     save: save,
-    record: record
+    record: record,
+    forPlay: forPlay,
+    testUnlockAll: testUnlockAll
   };
 });

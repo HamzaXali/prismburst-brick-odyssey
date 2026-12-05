@@ -128,18 +128,33 @@
     var i, k, t, ang;
     var made = 0;
     for (k = 0; k < count; k++) {
-      i = physics.allocBall(state);
-      if (i < 0) return made;
       t = count === 1 ? 0 : (k / (count - 1) - 0.5);
       ang = -Math.PI / 2 + t * 0.7;
-      physics.placeBall(
+      i = physics.spawnBall(
         state,
-        i,
         state.paddleX,
         state.paddleTop - state.ballR - 1,
         Math.cos(ang) * state.speed,
         Math.sin(ang) * state.speed
       );
+      if (i < 0) return made;
+      made++;
+    }
+    return made;
+  }
+
+  /* Extra balls from a multi-ball brick. They start at the brick center and
+   * are nudged out of any solid cell before the first step. */
+  function spawnCluster(state, x, y, count) {
+    var made = 0;
+    var k, i, t, ang;
+    var n = count | 0;
+    if (n < 1) return 0;
+    for (k = 0; k < n; k++) {
+      t = n === 1 ? 0 : (k / (n - 1) - 0.5);
+      ang = Math.PI / 2 + t * 0.45;
+      i = physics.spawnBall(state, x, y, Math.cos(ang) * state.speed, Math.sin(ang) * state.speed);
+      if (i < 0) return made;
       made++;
     }
     return made;
@@ -164,10 +179,9 @@
     for (i = 0; i < CONFIG.MAX_BALLS && born < want; i++) {
       if (b.stamp[i] !== mark || !b.alive[i]) continue;
       for (k = 1; k < factor && born < want; k++) {
-        j = physics.allocBall(state);
-        if (j < 0) return born;
         ang = Math.atan2(b.vy[i], b.vx[i]) + (k === 1 ? 0.4 : -0.4);
-        physics.placeBall(state, j, b.x[i], b.y[i], Math.cos(ang) * state.speed, Math.sin(ang) * state.speed);
+        j = physics.spawnBall(state, b.x[i], b.y[i], Math.cos(ang) * state.speed, Math.sin(ang) * state.speed);
+        if (j < 0) return born;
         born++;
       }
     }
@@ -289,6 +303,7 @@
   return {
     createMatch: createMatch,
     addBalls: addBalls,
+    spawnCluster: spawnCluster,
     multiplyBalls: multiplyBalls,
     applyPickup: applyPickup,
     CELL: CELL

@@ -7,8 +7,14 @@
 (function (root) {
   'use strict';
   var PB = root.PB = root.PB || {};
-  PB.BUILD = { debugUnlock: false, levelsOpen: false };
+  PB.BUILD = { debugUnlock: false, levelsOpen: false, testUnlockAll: false };
+  /* Derived from the object above so the test-APK rewrite can flip one field. */
+  root.PRISMBURST_TEST_UNLOCK_ALL = PB.BUILD.testUnlockAll === true;
+  PB.testUnlockAll = function () {
+    return root.PRISMBURST_TEST_UNLOCK_ALL === true || !!(PB.BUILD && PB.BUILD.testUnlockAll === true);
+  };
   PB.levelsOpen = function () {
+    if (PB.testUnlockAll()) return true;
     var build = PB.BUILD;
     return !!(build && build.debugUnlock === true && build.levelsOpen === true);
   };

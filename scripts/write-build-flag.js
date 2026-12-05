@@ -33,6 +33,13 @@ if (/levelsOpen:\s*true/.test(text)) {
   console.error('levelsOpen must stay off until the player toggles it');
   process.exit(1);
 }
+if (process.argv.indexOf('--test-unlock-all') >= 0) {
+  if (!/testUnlockAll:\s*false/.test(text)) {
+    console.error('testUnlockAll: false was not found in ' + target);
+    process.exit(1);
+  }
+  text = text.replace(/testUnlockAll:\s*false/, 'testUnlockAll: true');
+}
 
 fs.writeFileSync(target, text);
 console.log('Debug unlock flag enabled in ' + target);

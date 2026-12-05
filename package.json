@@ -8,7 +8,7 @@
   "scripts": {
     "start": "npx --yes http-server . -p 8080 -c-1",
     "serve": "npx --yes serve .",
-    "validate": "node scripts/validate-levels.js && node scripts/check-paths.js && node scripts/check-secrets.js && node tests/cloud-unit.js && node tests/home-unit.js && node tests/lives-unit.js && node tests/achieve-unit.js && node tests/delete-unit.js && node tests/pixel-tunnel-unit.js",
+    "validate": "node scripts/validate-levels.js && node scripts/check-paths.js && node scripts/check-secrets.js && node tests/cloud-unit.js && node tests/home-unit.js && node tests/lives-unit.js && node tests/achieve-unit.js && node tests/delete-unit.js && node tests/pixel-tunnel-unit.js && node tests/pixel-tunnel-styles.js",
     "icons": "python3 scripts/make-icons.py",
     "copy-web": "node scripts/copy-web.js"
   },

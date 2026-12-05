@@ -26,20 +26,21 @@
     CELL: 8,
     COLS: 50,
     ROWS: 50,
-    /* Canvas is 52×86 cells: 1 cell margin, the field, 25 black rows, 9 band rows. */
+    /* Canvas is 52 columns. Height is computed so the empty gap under the
+     * bricks is about 22% of the playfield and the paddle sits just above
+     * the bottom edge (the HUD is outside the canvas). */
     CANVAS_COLS: 52,
-    CANVAS_ROWS: 86,
     FIELD_TOP: 1.5,
-    BLACK_ROWS: 25,
-    BOTTOM_ROWS: 9,
     MARGIN_COLS: 1,
+    /* Empty distance from the brick field to the paddle, as a fraction of
+     * the playfield (field top to the canvas bottom). */
+    GAP_RATIO: 0.22,
 
     BALL_SPEED_CELLS: 37.3,
     BALL_DIAMETER_CELLS: 0.77,
     PADDLE_W_CELLS: 10,
     PADDLE_H_CELLS: 1,
     PADDLE_MAX_ANGLE: 60,
-    PADDLE_BELOW_FIELD: 15.2,
 
     PICKUP_FALL_CELLS: 7.5,
     PICKUP_DIAMETER_CELLS: 2.4,
@@ -102,6 +103,16 @@
     var fieldW = CONFIG.COLS * cell;
     var fieldH = CONFIG.ROWS * cell;
     var blackTop = fieldY + fieldH;
+    var paddleH = CONFIG.PADDLE_H_CELLS * cell;
+    var safetyH = CONFIG.SAFETY_H_CELLS * cell;
+    /* Paddle, a thin gap, the barrier, then a small pad at the canvas bottom. */
+    var tail = paddleH + cell * 0.35 + safetyH + cell * 0.75;
+    var gap = (CONFIG.GAP_RATIO / (1 - CONFIG.GAP_RATIO)) * (fieldH + tail);
+    var paddleTop = blackTop + gap;
+    var barrierTop = paddleTop + paddleH + cell * 0.35;
+    var blackBottom = barrierTop + safetyH;
+    var canvasW = CONFIG.CANVAS_COLS * cell;
+    var canvasH = Math.ceil(blackBottom + cell * 0.75);
     return {
       cell: cell,
       fieldX: fieldX,
@@ -109,24 +120,62 @@
       fieldW: fieldW,
       fieldH: fieldH,
       blackTop: blackTop,
-      blackBottom: blackTop + CONFIG.BLACK_ROWS * cell,
-      canvasW: CONFIG.CANVAS_COLS * cell,
-      canvasH: CONFIG.CANVAS_ROWS * cell,
-      paddleTop: blackTop + CONFIG.PADDLE_BELOW_FIELD * cell,
+      blackBottom: blackBottom,
+      canvasW: canvasW,
+      canvasH: canvasH,
+      paddleTop: paddleTop,
       paddleW: CONFIG.PADDLE_W_CELLS * cell,
-      paddleH: CONFIG.PADDLE_H_CELLS * cell,
+      paddleH: paddleH,
       speed: CONFIG.BALL_SPEED_CELLS * cell,
       ballR: CONFIG.BALL_DIAMETER_CELLS * cell * 0.5,
       pickupR: CONFIG.PICKUP_DIAMETER_CELLS * cell * 0.5,
       roseY: CONFIG.ROSE_Y * cell,
       roseH: CONFIG.ROSE_H * cell,
-      safetyH: CONFIG.SAFETY_H_CELLS * cell
+      safetyH: safetyH,
+      /* Full canvas width, which is one cell past each side wall. */
+      barrierX: 0,
+      barrierW: canvasW,
+      barrierTop: barrierTop
+    };
+  }
+
+  /* Fit the same vertical proportions into a viewport of the given aspect.
+   * The gap fraction is a share of height, so it holds on tall phones. */
+  function layoutForAspect(aspectW, aspectH) {
+    var base = layout();
+    var viewH = 1000;
+    var viewW = viewH * aspectW / aspectH;
+    var sy = viewH / base.canvasH;
+    var sx = viewW / base.canvasW;
+    return {
+      cell: base.cell * sy,
+      fieldX: base.fieldX * sx,
+      fieldY: base.fieldY * sy,
+      fieldW: base.fieldW * sx,
+      fieldH: base.fieldH * sy,
+      blackTop: base.blackTop * sy,
+      blackBottom: base.blackBottom * sy,
+      canvasW: viewW,
+      canvasH: viewH,
+      paddleTop: base.paddleTop * sy,
+      paddleW: base.paddleW * sx,
+      paddleH: base.paddleH * sy,
+      speed: base.speed * sy,
+      ballR: base.ballR * sy,
+      pickupR: base.pickupR * sy,
+      roseY: base.roseY * sy,
+      roseH: base.roseH * sy,
+      safetyH: base.safetyH * sy,
+      barrierX: 0,
+      barrierW: viewW,
+      barrierTop: base.barrierTop * sy
     };
   }
 
   return {
     CELL: CELL,
     CONFIG: CONFIG,
-    layout: layout
+    layout: layout,
+    layoutForAspect: layoutForAspect
   };
 });

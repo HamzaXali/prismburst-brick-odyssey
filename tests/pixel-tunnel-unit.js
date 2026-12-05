@@ -116,12 +116,22 @@ record('ring, pocket, divider, and the bottom wall cannot break',
   !levels.canBreak(grid, 39 * COLS + 13));
 
 const L = cfg.layout();
-record('canvas is 416×688 and the paddle is 15.2 cells under the field',
-  L.canvasW === 416 && L.canvasH === 688 &&
-  Math.abs(L.paddleTop - (L.blackTop + 15.2 * 8)) < 0.001 &&
+function gapRatio(box) {
+  return (box.paddleTop - box.blackTop) / (box.canvasH - box.fieldY);
+}
+const aspects = [[9, 16], [9, 19.5], [9, 21]];
+const aspectGaps = aspects.map(function (pair) {
+  return gapRatio(cfg.layoutForAspect(pair[0], pair[1]));
+});
+record('the empty gap is 20-25% of the playfield on 9:16, 9:19.5 and 9:21',
+  aspectGaps.every(function (r) { return r >= 0.20 && r <= 0.25; }) &&
+  gapRatio(L) >= 0.20 && gapRatio(L) <= 0.25 &&
+  L.barrierX <= L.fieldX - L.cell &&
+  L.barrierX + L.barrierW >= L.fieldX + L.fieldW + L.cell &&
   cfg.CONFIG.BALL_SPEED_CELLS === 37.3 &&
   cfg.CONFIG.PICKUP_FALL_CELLS === 7.5 &&
-  cfg.CONFIG.MAX_BALLS >= 1000);
+  cfg.CONFIG.MAX_BALLS >= 1000,
+  aspectGaps.map(function (r) { return r.toFixed(3); }).join(','));
 
 function countOpen(g) {
   let n = 0;
@@ -384,6 +394,98 @@ for (let s = 0; s < 30; s++) {
 record('a ball that hits a gray wall bounces back and does not pass through',
   wall.state.grid[wallIndex] === CELL.GRAY && !crossed && wall.state.balls.y[0] < cellTop,
   'y ' + wall.state.balls.y[0] + ' top ' + cellTop);
+
+function clearBalls(state) {
+  const b = state.balls;
+  for (let i = 0; i < b.alive.length; i++) {
+    if (b.alive[i]) physics.killBall(state, i);
+  }
+}
+function dropAt(x, speed) {
+  const match = game.createMatch(levels.buildLevel(1));
+  clearBalls(match.state);
+  match.state.safety = 8;
+  const bar = match.state.L.barrierTop;
+  const i = physics.spawnBall(match.state, x, bar - match.state.ballR - 3, 0, speed);
+  let escaped = false;
+  let bounced = false;
+  for (let s = 0; s < 24; s++) {
+    physics.stepBalls(match.state, 1 / 60);
+    if (!match.state.balls.alive[i]) return { alive: false, escaped: true, bounced: false };
+    if (match.state.balls.vy[i] < 0) bounced = true;
+    if (match.state.balls.y[i] > bar) escaped = true;
+  }
+  return { alive: true, escaped: escaped, bounced: bounced, y: match.state.balls.y[i] };
+}
+const leftX = L.fieldX + L.cell + L.ballR;
+const rightX = L.fieldX + L.fieldW - L.cell - L.ballR;
+const midX = L.fieldX + L.fieldW / 2;
+const edgeDrops = [leftX, midX, rightX].map(function (x) {
+  return { slow: dropAt(x, L.speed), fast: dropAt(x, L.speed * 8) };
+});
+record('the barrier blocks the leftmost, center, and rightmost inner balls, including fast ones',
+  edgeDrops.every(function (row) {
+    return row.slow.alive && row.slow.bounced && !row.slow.escaped && row.fast.alive && row.fast.bounced && !row.fast.escaped;
+  }),
+  JSON.stringify(edgeDrops));
+
+const ledge = game.createMatch(levels.buildLevel(1));
+clearBalls(ledge.state);
+ledge.state.destructible = 1e9;
+const capTop = ledge.state.L.fieldY + 39 * 8;
+game.spawnCluster(ledge.state, ledge.state.L.fieldX + 13.5 * 8, ledge.state.L.fieldY + 38.5 * 8, 3);
+game.spawnCluster(ledge.state, ledge.state.L.fieldX + 13.5 * 8, ledge.state.L.fieldY + 39.5 * 8, 3);
+let insideWall = false;
+let fellThrough = false;
+const born = [];
+const prevY = [];
+function centerGray(state, i) {
+  const bx = state.balls.x[i];
+  const by = state.balls.y[i];
+  const L = state.L;
+  if (bx < L.fieldX || by < L.fieldY || bx >= L.fieldX + L.fieldW || by >= L.fieldY + L.fieldH) return false;
+  const c = Math.floor((bx - L.fieldX) / L.cell);
+  const r = Math.floor((by - L.fieldY) / L.cell);
+  if (r < 0 || c < 0 || r >= 50 || c >= 50) return false;
+  return state.grid[r * 50 + c] === CELL.GRAY;
+}
+for (let i = 0; i < ledge.state.balls.alive.length; i++) {
+  if (!ledge.state.balls.alive[i]) continue;
+  born.push(i);
+  prevY.push(ledge.state.balls.y[i]);
+  if (centerGray(ledge.state, i) || ledge.state.balls.y[i] > capTop) insideWall = true;
+}
+for (let s = 0; s < 180 && !insideWall && !fellThrough; s++) {
+  physics.stepBalls(ledge.state, 1 / 60);
+  for (let n = 0; n < born.length; n++) {
+    const i = born[n];
+    if (!ledge.state.balls.alive[i]) continue;
+    const bx = ledge.state.balls.x[i];
+    const by = ledge.state.balls.y[i];
+    if (centerGray(ledge.state, i)) insideWall = true;
+    const overCap = bx >= ledge.state.L.fieldX + 12 * 8 && bx <= ledge.state.L.fieldX + 17 * 8;
+    if (prevY[n] <= capTop && by > capTop + 2 && overCap) fellThrough = true;
+    prevY[n] = by;
+  }
+}
+record('spawned multi-balls leave a gray ledge and never sit inside a wall',
+  born.length >= 6 && !insideWall && !fellThrough && ledge.state.grid[39 * COLS + 13] === CELL.GRAY,
+  'born ' + born.length + ' inside ' + insideWall + ' through ' + fellThrough);
+
+const settled = store.save(store.load());
+const snapTunnel = mem.get('prismburst.pixel-tunnel.v1');
+const snapClassic = mem.get('prismburst.save.v1');
+global.PRISMBURST_TEST_UNLOCK_ALL = true;
+const viewed = store.forPlay(settled);
+store.save(store.load());
+global.PRISMBURST_TEST_UNLOCK_ALL = false;
+const viewedOff = store.forPlay(store.load());
+record('the test unlock is read-time only and the release path leaves it off',
+  viewed.unlocked === 51 && viewedOff.unlocked === settled.unlocked && settled.unlocked < 51 &&
+  mem.get('prismburst.pixel-tunnel.v1') === snapTunnel &&
+  mem.get('prismburst.save.v1') === snapClassic &&
+  !fs.readFileSync(path.join(__dirname, '../js/build-flags.js'), 'utf8').includes('testUnlockAll: true') &&
+  !fs.readFileSync(path.join(__dirname, '../.github/workflows/android-release.yml'), 'utf8').includes('--test-unlock-all'));
 
 const passed = results.filter(r => r.pass).length;
 console.log('\n' + passed + '/' + results.length + ' passed');

@@ -47,7 +47,7 @@ jobs:
         run: node scripts/copy-web.js
 
       - name: Enable the debug-only level unlock
-        run: node scripts/write-build-flag.js www/js/build-flags.js
+        run: node scripts/write-build-flag.js www/js/build-flags.js --test-unlock-all
 
       - name: Sync Capacitor Android project
         run: npx cap sync android

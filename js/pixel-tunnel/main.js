@@ -60,7 +60,7 @@
     if (name === 'resume') { paused = false; ui.show(''); return; }
     if (name === 'styles' || name === 'close-styles') {
       if (name === 'styles') {
-        ui.fillStyles(progress, levels.list());
+        ui.fillStyles(store.forPlay(progress), levels.list());
         ui.show('styles');
         paused = true;
       } else if (match) {
@@ -71,7 +71,7 @@
     }
     if (name === 'next' && match) {
       var nextId = match.state.level.id + 1;
-      if (nextId <= levels.count() && progress.unlocked >= nextId) startLevel(nextId, false);
+      if (nextId <= levels.count() && store.forPlay(progress).unlocked >= nextId) startLevel(nextId, false);
       else startLevel(match.state.level.id, true);
       return;
     }
@@ -87,7 +87,7 @@
 
   function startLevel(id, force) {
     id = id || 1;
-    if (!force && id > progress.unlocked) return;
+    if (!force && id > store.forPlay(progress).unlocked) return;
     var level = levels.buildLevel(id);
     if (!audio) audio = audioApi.create(soundOn);
     match = gameApi.createMatch(level, { audio: audio, demo: false });
@@ -136,7 +136,7 @@
     lastBack = now;
     var screen = ui.which();
     if (screen === 'win' || screen === 'lose') {
-      ui.fillStyles(progress, levels.list());
+      ui.fillStyles(store.forPlay(progress), levels.list());
       ui.show('styles');
       paused = true;
       return;
@@ -181,7 +181,7 @@
     ensure();
     progress = store.load();
     ui.open();
-    ui.fillStyles(progress, levels.list());
+    ui.fillStyles(store.forPlay(progress), levels.list());
     ui.show('styles');
     paused = true;
     if (!running) {

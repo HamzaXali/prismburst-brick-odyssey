@@ -163,7 +163,10 @@
       ctx.fillRect(state.paddleX - state.paddleW / 2, state.paddleTop, state.paddleW, state.paddleH);
       if (state.safety > 0) {
         ctx.fillStyle = colors.paddle;
-        ctx.fillRect(L.fieldX, L.blackBottom - L.safetyH, L.fieldW, L.safetyH);
+        var barX = L.barrierX != null ? L.barrierX : 0;
+        var barW = L.barrierW != null ? L.barrierW : L.canvasW;
+        var barY = L.barrierTop != null ? L.barrierTop : (L.blackBottom - L.safetyH);
+        ctx.fillRect(barX, barY, barW, L.safetyH);
       }
 
       ctx.fillStyle = '#FFFFFF';

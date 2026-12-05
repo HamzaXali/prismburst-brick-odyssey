@@ -304,7 +304,7 @@ try {
   const refused = spawnSync(process.execPath, ['scripts/write-build-flag.js', path.join(root, 'js/build-flags.js')], { cwd: root, encoding: 'utf8' });
   fs.rmSync(flagDir, { recursive: true, force: true });
   const copyBeforeWriter = /debugUnlock:\s*false/.test(copiedFlag) && !/debugUnlock:\s*true/.test(copiedFlag);
-  const writerOnlyWww = wrote.status === 0 && /debugUnlock:\s*true/.test(stamped) && /levelsOpen:\s*false/.test(stamped) && sourceAfter === flagSrc;
+  const writerOnlyWww = wrote.status === 0 && /debugUnlock:\s*true/.test(stamped) && /levelsOpen:\s*false/.test(stamped) && /testUnlockAll:\s*false/.test(stamped) && !/testUnlockAll:\s*true/.test(stamped) && sourceAfter === flagSrc;
   record('the unlock toggle stays out of Pages and release builds',
     /debugUnlock:\s*false/.test(flagSrc) && /levelsOpen:\s*false/.test(flagSrc) && !/debugUnlock:\s*true/.test(flagSrc)
     && flagOff && flagHalf && flagOn
@@ -313,7 +313,10 @@ try {
     && apk.includes('node scripts/write-build-flag.js www/js/build-flags.js')
     && apk.indexOf('node scripts/copy-web.js') < apk.indexOf('write-build-flag')
     && apk.indexOf('write-build-flag') < apk.indexOf('npx cap sync android')
-    && copyBeforeWriter && writerOnlyWww && refused.status !== 0,
+    && copyBeforeWriter && writerOnlyWww && refused.status !== 0
+    && /testUnlockAll:\s*false/.test(flagSrc) && !/testUnlockAll:\s*true/.test(flagSrc)
+    && !releaseYml.includes('--test-unlock-all') && !yml.includes('--test-unlock-all') && !apk.includes('--test-unlock-all')
+    && ptTest.includes('--test-unlock-all'),
     wrote.stderr || refused.stderr);
   const releaseSecrets = ['KEYSTORE_BASE64', 'KEYSTORE_PASSWORD', 'KEY_ALIAS', 'KEY_PASSWORD'];
   record('release workflow signs on demand and proves signing on pull requests with a throwaway key',

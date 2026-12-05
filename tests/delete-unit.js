@@ -114,8 +114,8 @@ function fakeCtx(opts) {
       html.includes('firebase-app-compat.js') && html.includes('firebase-config.js') && !html.includes('supabase.min.js'));
     record('privacy and Play Store mention Firebase/Google not Supabase Auth as the live backend',
       /Firebase/i.test(privacy) && /Firebase/i.test(play) && !/Supabase Auth/i.test(privacy));
-    record('version is 1.6.0 / versionCode 9',
-      pkg.version === '1.6.0' && pkg.androidVersionCode === 9 &&
+    record('version is 1.6.0 / versionCode 11',
+      pkg.version === '1.6.0' && pkg.androidVersionCode === 11 &&
       read('js/menus.js').includes("PB.VERSION = '1.6.0'") &&
       read('sw.js').includes('prismburst-v1.6.0'));
     record('device save key is never cleared by cloud auth paths',

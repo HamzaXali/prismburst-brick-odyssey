@@ -266,7 +266,7 @@ try {
     && authBridge.indexOf('console.log') === -1);
 
     const workflows = fs.readdirSync(path.join(root, '.github/workflows')).filter(name => !name.startsWith('.')).sort();
-  record('Pages, the debug APK, and the release workflow are the only workflows', workflows.join(',') === 'android-debug.yml,android-release.yml,pages.yml');
+  record('Pages, the debug APK, the PT test APK, and the release workflow are the workflows', workflows.join(',') === 'android-debug.yml,android-pt-test.yml,android-release.yml,pages.yml');
   record('Pages deploy still publishes only the game files', yml.includes('no tests/, scripts/') && yml.includes('cp -r index.html') && yml.includes('auth-bridge.html') && !/\btests\//.test(yml.split('cp -r')[1] || '') && !yml.includes('android-debug'));
   record('Pages deploy includes the Android Google auth bridge',
     yml.includes('auth-bridge.html')
@@ -281,6 +281,9 @@ try {
   const releaseYml = fs.readFileSync(path.join(root, '.github/workflows/android-release.yml'), 'utf8');
   record('debug APK workflow validates, syncs, and uploads the debug artifact',
     apk.includes('android-actions/setup-android@v4') && apk.includes('platforms;android-36') && apk.includes('npm run validate') && apk.includes('node scripts/copy-web.js') && apk.includes('npx cap sync android') && apk.includes('assembleDebug') && apk.includes('name: prismburst-debug-apk') && apk.includes('app-debug.apk') && !/\$\{\{\s*secrets\./.test(apk) && !/KEYSTORE_/.test(apk));
+  const ptTest = fs.readFileSync(path.join(root, '.github/workflows/android-pt-test.yml'), 'utf8');
+  record('PT test APK workflow is a secret-free debug build for this branch',
+    ptTest.includes('cursor/pixel-tunnel-mode-3270') && ptTest.includes('workflow_dispatch') && ptTest.includes('assembleDebug') && ptTest.includes('name: prismburst-pt-test-apk') && !/\$\{\{\s*secrets\./.test(ptTest) && !/KEYSTORE_/.test(ptTest));
   const flagSrc = fs.readFileSync(path.join(root, 'js/build-flags.js'), 'utf8');
   const flagCtx = { window: {} };
   flagCtx.globalThis = flagCtx;
@@ -368,8 +371,13 @@ try {
     !decodeOut.includes(sample.toString()) &&
     emptyFailed);
   fs.rmSync(decodedPath, { force: true });
+  const buildTypes = appGradle.split('buildTypes {')[1];
+  const debugType = buildTypes.split('debug {')[1].split('release {')[0];
+  const releaseType = buildTypes.split('release {')[1];
+  record('debug sideload id is suffixed and release keeps the Play application id',
+    debugType.includes('applicationIdSuffix ".pttest"') && !releaseType.includes('applicationIdSuffix') && appGradle.includes('applicationId "com.prismburst.brickodyssey"'));
   record('release version, R8, and signing env come from package.json without printing secrets',
-    /^\d+\.\d+\.\d+$/.test(pkg.version) && pkg.androidVersionCode === 9 &&
+    /^\d+\.\d+\.\d+$/.test(pkg.version) && pkg.androidVersionCode === 11 &&
     appGradle.includes("new File(rootProject.projectDir.parentFile, 'package.json')") &&
     appGradle.includes('debuggable false') &&
     appGradle.includes('minifyEnabled true') &&

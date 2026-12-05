@@ -2,7 +2,7 @@
 
 The video file named in the rebuild prompt (`108228.mp4`) was not attached. Everything below is a `[?]` value or a reading that the prompt left open. Confirmed measurements are in `js/pixel-tunnel/config.js` and are not repeated here as guesses.
 
-The shipped app stays plain JavaScript under `js/pixel-tunnel/`. It does not add a TypeScript toolchain. Version stays **1.6.0 / versionCode 9** (the prompt's 1.5.0 / versionCode 8 is the Play closed-test build and is not used on this branch).
+The shipped app stays plain JavaScript under `js/pixel-tunnel/`. It does not add a TypeScript toolchain. Version stays **1.6.0 / versionCode 11**. The Play build already used versionCode 10, so this branch is one higher. Debug sideload builds add `.pttest` to the application id and are labeled PRISMBURST PT Test. Release keeps `com.prismburst.brickodyssey` and the release signing config.
 
 | Topic | Value used | Why |
 | --- | --- | --- |

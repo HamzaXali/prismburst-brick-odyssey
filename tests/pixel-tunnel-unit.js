@@ -325,7 +325,7 @@ record('cloud merge keeps the better tunnel score and classic coins',
   merged.save.pixelTunnel.unlocked === 4 && merged.save.pixelTunnel.levels['3'].best === 80 && merged.save.pixelTunnel.levels['3'].cleared === true && merged.save.coins === 9);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-record('version stays 1.6.0 / versionCode 9', pkg.version === '1.6.0' && pkg.androidVersionCode === 9);
+record('version stays 1.6.0 / versionCode 11', pkg.version === '1.6.0' && pkg.androidVersionCode === 11);
 const unlock = store.record(store.defaults(), 1, 20, 3, true);
 record('clearing style 1 unlocks style 2 and keeps later styles locked',
   unlock.unlocked === 2 && unlock.levels['1'].cleared === true && unlock.levels['3'] == null);

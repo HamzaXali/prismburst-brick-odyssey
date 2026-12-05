@@ -54,6 +54,11 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // Sideload test builds install next to the Play Store app.
+            // Release keeps applicationId com.prismburst.brickodyssey and its own signing config.
+            applicationIdSuffix ".pttest"
+        }
         release {
             debuggable false
             minifyEnabled true

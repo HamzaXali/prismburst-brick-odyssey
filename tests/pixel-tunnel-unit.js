@@ -487,6 +487,41 @@ record('the test unlock is read-time only and the release path leaves it off',
   !fs.readFileSync(path.join(__dirname, '../js/build-flags.js'), 'utf8').includes('testUnlockAll: true') &&
   !fs.readFileSync(path.join(__dirname, '../.github/workflows/android-release.yml'), 'utf8').includes('--test-unlock-all'));
 
+const timed = game.createMatch(levels.buildLevel(1));
+timed.state.safety = 10;
+game.applyPickup(timed.state, 'safety');
+const safetyReset = Math.abs(timed.state.safety - cfg.CONFIG.SAFETY_BAR_SEC) < 0.001;
+timed.state.lives = 3;
+const livesBeforeHeart = timed.state.lives;
+game.applyPickup(timed.state, 'heart');
+const heartAddsLife = timed.state.lives === Math.min(timed.state.maxLives, livesBeforeHeart + 1);
+const heartSkipsBar = Math.abs(timed.state.safety - cfg.CONFIG.SAFETY_BAR_SEC) < 0.001;
+game.spendSafety(timed.state, 3.8);
+record('a safety pickup resets the bar to 3.8s and a heart adds a life only',
+  safetyReset && heartAddsLife && heartSkipsBar && timed.state.safety === 0);
+const beforePlus = timed.state.live;
+game.applyPickup(timed.state, 'plus3');
+record('a +3 pickup adds exactly 3 balls', timed.state.live === beforePlus + 3);
+
+const life = game.createMatch(levels.buildLevel(1));
+clearBalls(life.state);
+physics.placeBall(life.state, physics.allocBall(life.state), life.state.L.fieldX + 40, life.state.L.barrierTop + 20, 0, 50);
+life.step(1 / 60);
+record('losing the last ball costs one heart and serves the next',
+  life.state.lives === cfg.CONFIG.LIVES - 1 && life.state.live === 1);
+
+const aimed = physics.steer(0, 200);
+const ang = Math.atan2(Math.abs(aimed.vy), Math.abs(aimed.vx)) * 180 / Math.PI;
+record('velocity stays at least 15 degrees off both axes', ang >= 14.9 && ang <= 75.1, ang.toFixed(2));
+
+const phone = cfg.layoutForView(1080, 2340);
+const phoneDpr = cfg.layoutForView(1080 * 3, 2340 * 3);
+record('a tall phone layout gives the barrier the real stage width',
+  phone.barrierX === 0 && phone.barrierW === phone.canvasW && phone.canvasW === 1080 &&
+  phoneDpr.barrierW === phoneDpr.canvasW && phoneDpr.canvasW === 3240 &&
+  (phone.paddleTop - phone.blackTop) / (phone.canvasH - phone.fieldY) >= 0.20 &&
+  (phone.paddleTop - phone.blackTop) / (phone.canvasH - phone.fieldY) <= 0.25);
+
 const passed = results.filter(r => r.pass).length;
 console.log('\n' + passed + '/' + results.length + ' passed');
 if (passed !== results.length) process.exit(1);

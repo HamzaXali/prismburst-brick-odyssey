@@ -85,12 +85,36 @@
     }
   }
 
+  function viewLayout() {
+    if (!ui || !ui.stage) return cfg.layout();
+    var dpr = window.devicePixelRatio || 1;
+    if (dpr < 1) dpr = 1;
+    if (dpr > 3) dpr = 3;
+    var w = ui.stage.clientWidth;
+    var h = ui.stage.clientHeight;
+    if (w < 2 || h < 2) return cfg.layout();
+    return cfg.layoutForView(Math.round(w * dpr), Math.round(h * dpr));
+  }
+
+  function fit() {
+    var L = viewLayout();
+    if (PB.PTView && PB.PTView.resize) PB.PTView.resize(L);
+    if (!match) return;
+    match.state.L = L;
+    match.state.ballR = L.ballR;
+    match.state.speed = L.speed;
+    match.state.paddleW = L.paddleW;
+    match.state.paddleH = L.paddleH;
+    match.state.paddleTop = L.paddleTop;
+  }
+
   function startLevel(id, force) {
     id = id || 1;
     if (!force && id > store.forPlay(progress).unlocked) return;
     var level = levels.buildLevel(id);
     if (!audio) audio = audioApi.create(soundOn);
-    match = gameApi.createMatch(level, { audio: audio, demo: false });
+    fit();
+    match = gameApi.createMatch(level, { audio: audio, demo: false, layout: viewLayout() });
     progress.current = level.id;
     progress = store.save(progress);
     paused = false;
@@ -103,6 +127,7 @@
     if (!last) last = now;
     var dt = Math.min(0.05, (now - last) / 1000);
     last = now;
+    if (match && !paused && !match.state.won && !match.state.lost) gameApi.spendSafety(match.state, dt);
     acc += dt;
     var guard = 0;
     while (acc >= 1 / 60 && guard++ < 4) {
@@ -184,6 +209,11 @@
     ui.fillStyles(store.forPlay(progress), levels.list());
     ui.show('styles');
     paused = true;
+    fit();
+    if (!ui._fitBound) {
+      ui._fitBound = true;
+      window.addEventListener('resize', fit);
+    }
     if (!running) {
       running = true;
       last = 0;

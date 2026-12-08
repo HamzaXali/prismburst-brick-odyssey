@@ -35,8 +35,8 @@
       '#pt-root [hidden]{display:none !important}',
       '#pt-root.pt-open{display:block}',
       '#pt-root *{box-sizing:border-box}',
-      '.pt-stage{position:absolute;top:env(safe-area-inset-top);left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:center;background:#363636}',
-      '#pt-canvas{height:100%;width:auto;max-width:100%;background:#363636;touch-action:none;display:block;image-rendering:pixelated}',
+      '.pt-stage{position:absolute;top:env(safe-area-inset-top);left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));display:block;overflow:hidden;background:#111}',
+      '#pt-canvas{width:100%;height:100%;background:#111;touch-action:none;display:block}',
       '.pt-hud{position:absolute;left:0;right:0;bottom:0;min-height:52px;height:calc(52px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 6px env(safe-area-inset-bottom);background:#363636;color:#f3f3f3;font-size:11px}',
       '.pt-stats{display:flex;gap:8px;white-space:nowrap}',
       '.pt-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}',
@@ -165,7 +165,7 @@
 
     function sync(snap) {
       livesEl.textContent = hearts(snap.lives);
-      ballsEl.textContent = snap.balls + ' balls';
+      ballsEl.textContent = snap.balls === 1 ? '1 ball' : snap.balls + ' balls';
       pctEl.textContent = snap.percent + '%';
       demoBtn.textContent = snap.demo ? 'Demo on' : 'Auto Demo';
       demoBtn.classList.toggle('on', !!snap.demo);
@@ -189,6 +189,7 @@
 
     return {
       root: root,
+      stage: stage,
       canvas: canvas,
       show: show,
       fillStyles: fillStyles,

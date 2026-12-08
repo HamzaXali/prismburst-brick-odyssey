@@ -76,7 +76,8 @@
 
     function writeCell(grid, index) {
       var cols = CONFIG.COLS;
-      var size = CONFIG.CELL;
+      var sizeW = L.cellW || CONFIG.CELL;
+      var sizeH = L.cellH || CONFIG.CELL;
       var r = (index / cols) | 0;
       var c = index % cols;
       var type = grid[index];
@@ -87,15 +88,15 @@
       else if (type === CELL.GRAY) { R = wallRGB[0]; G = wallRGB[1]; B = wallRGB[2]; gap = true; gR = wallGap[0]; gG = wallGap[1]; gB = wallGap[2]; }
       else if (type === CELL.YELLOW) { R = 234; G = 207; B = 24; gap = true; gR = 138; gG = 118; gB = 16; }
       else if (type === CELL.RED) { R = 225; G = 30; B = 36; gap = true; gR = 122; gG = 16; gB = 20; }
-      var y0 = r * size;
-      var x0 = c * size;
+      var y0 = r * sizeH;
+      var x0 = c * sizeW;
       var yy, xx, row, p, er, eg, eb;
-      for (yy = 0; yy < size; yy++) {
+      for (yy = 0; yy < sizeH; yy++) {
         row = ((y0 + yy) * field.width + x0) * 4;
-        for (xx = 0; xx < size; xx++) {
+        for (xx = 0; xx < sizeW; xx++) {
           p = row + xx * 4;
           er = R; eg = G; eb = B;
-          if (gap && (xx === size - 1 || yy === size - 1)) { er = gR; eg = gG; eb = gB; }
+          if (gap && (xx === sizeW - 1 || yy === sizeH - 1)) { er = gR; eg = gG; eb = gB; }
           pix[p] = er;
           pix[p + 1] = eg;
           pix[p + 2] = eb;
@@ -126,7 +127,7 @@
       var col = colors.plus3;
       var label = '+3';
       if (kind === 'times3') { col = colors.times3; label = '×3'; }
-      else if (kind === 'safety') { col = colors.safetyOrb; label = '–'; }
+      else if (kind === 'safety') { col = colors.safetyOrb; label = 'BAR'; }
       else if (kind === 'heart') { col = colors.heart; label = '♥'; }
       var rad = L.pickupR * (p.scale || 1);
       ctx.save();
@@ -154,8 +155,15 @@
       var share = state.destructible ? state.destroyed / state.destructible : 0;
       var roseW = L.fieldW * (state.maxLives ? state.lives / state.maxLives : 0);
       if (roseW < 0) roseW = 0;
+      ctx.fillStyle = '#2A2224';
+      ctx.fillRect(L.fieldX, L.roseY, L.fieldW, L.roseH);
       ctx.fillStyle = colors.rose;
       ctx.fillRect(L.fieldX, L.roseY, roseW, L.roseH);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold ' + Math.max(11, Math.round(L.roseH * 0.9)) + 'px sans-serif';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Lives', L.fieldX + 4, L.roseY + L.roseH * 0.5);
       ctx.fillStyle = CONFIG.PROGRESS_COLOR;
       ctx.fillRect(L.fieldX, L.roseY + L.roseH + 1, L.fieldW * share, 3);
 
@@ -176,18 +184,42 @@
       rad = state.ballR;
       for (i = 0; i < CONFIG.MAX_BALLS; i++) {
         if (!b.alive[i]) continue;
+        if (b.y[i] > L.blackBottom) continue;
         ctx.moveTo(b.x[i] + rad, b.y[i]);
         ctx.arc(b.x[i], b.y[i], rad, 0, Math.PI * 2);
       }
       ctx.fill();
 
       for (i = 0; i < state.pickups.length; i++) {
-        if (state.pickups[i].on) drawPickup(state.pickups[i]);
+        if (state.pickups[i].on && state.pickups[i].y <= L.blackBottom) drawPickup(state.pickups[i]);
       }
 
+      var buildLabel = '';
+      var root = typeof window !== 'undefined' ? window : null;
+      if (root && root.PB && root.PB.BUILD && root.PB.BUILD.buildLabel) buildLabel = root.PB.BUILD.buildLabel;
+      if (buildLabel) {
+        ctx.font = 'bold ' + Math.max(14, Math.round(L.canvasW * 0.032)) + 'px sans-serif';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#111111';
+        ctx.fillText(buildLabel, L.canvasW - 9, 7);
+        ctx.fillStyle = '#FFE56A';
+        ctx.fillText(buildLabel, L.canvasW - 10, 6);
+      }
     }
 
-    return { draw: draw, layout: L };
+    function resize(next) {
+      L = next;
+      canvas.width = L.canvasW;
+      canvas.height = L.canvasH;
+      field.width = Math.max(1, L.fieldW);
+      field.height = Math.max(1, L.fieldH);
+      img = fctx.createImageData(field.width, field.height);
+      pix = img.data;
+      ready = false;
+    }
+
+    return { draw: draw, resize: resize, layout: function () { return L; } };
   }
 
   return { create: create };

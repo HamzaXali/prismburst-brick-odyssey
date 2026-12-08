@@ -39,6 +39,13 @@ if (process.argv.indexOf('--test-unlock-all') >= 0) {
     process.exit(1);
   }
   text = text.replace(/testUnlockAll:\s*false/, 'testUnlockAll: true');
+  if (!/buildLabel:\s*''/.test(text)) {
+    console.error('buildLabel: \'\' was not found in ' + target);
+    process.exit(1);
+  }
+  var sha = String(process.env.GITHUB_SHA || '').replace(/[^0-9a-f]/gi, '').slice(0, 7);
+  var label = sha ? ('PT Test ' + sha) : 'PT Test';
+  text = text.replace(/buildLabel:\s*''/, "buildLabel: '" + label + "'");
 }
 
 fs.writeFileSync(target, text);

@@ -211,4 +211,44 @@ for (let id = 1; id <= levels.count(); id++) {
 }
 console.log(rows.length + ' styles, ' + (rows.length - failed) + ' passed, gap ratios ' +
   aspectRatios.map(function (r) { return r.toFixed(3); }).join(', '));
-if (failed || classicShares || levels.count() < 51) process.exit(1);
+
+const phones = [cfg.layoutForView(1080, 2340), cfg.layoutForView(1440, 3120), cfg.layoutForView(1080 * 3, 2340 * 3)];
+let phoneFail = '';
+phones.forEach(function (box, n) {
+  const ratio = (box.paddleTop - box.blackTop) / (box.canvasH - box.fieldY);
+  if (box.barrierX !== 0 || box.barrierW !== box.canvasW || ratio < 0.20 || ratio > 0.25) {
+    phoneFail += 'layout' + n + ' ';
+  }
+});
+[1, 12, 23, 51].forEach(function (id) {
+  const level = levels.buildLevel(id);
+  const match = game.createMatch(level, { layout: cfg.layoutForView(1080, 2340) });
+  const st = match.state;
+  const L = st.L;
+  if (L.barrierW !== L.canvasW || L.canvasW !== 1080) phoneFail += 'width' + id + ' ';
+  clearBalls(st);
+  const xs = [L.fieldX + L.cellW + L.ballR, L.fieldX + L.fieldW / 2, L.fieldX + L.fieldW - L.cellW - L.ballR];
+  xs.forEach(function (x) {
+    const i = physics.allocBall(st);
+    physics.placeBall(st, i, x, L.barrierTop - L.ballR - 4, 0, st.speed * 6);
+    st.safety = 5;
+    for (let s = 0; s < 12; s++) physics.stepBalls(st, 1 / 60);
+    if (!st.balls.alive[i] || st.balls.y[i] > L.barrierTop) phoneFail += 'bar' + id + ' ';
+    physics.killBall(st, i);
+  });
+  clearBalls(st);
+  const wall = physics.allocBall(st);
+  physics.placeBall(st, wall, L.fieldX + 0.5 * L.cellW, L.fieldY + 20 * L.cellH, 0, st.speed);
+  for (let s = 0; s < 40; s++) {
+    physics.stepBalls(st, 1 / 60);
+    if (!st.balls.alive[wall]) break;
+    const c = Math.floor((st.balls.x[wall] - L.fieldX) / L.cellW);
+    const r = Math.floor((st.balls.y[wall] - L.fieldY) / L.cellH);
+    if (r >= 0 && r < 50 && c >= 0 && c < 50 && st.grid[r * 50 + c] === CELL.GRAY) phoneFail += 'wall' + id + ' ';
+    const deg = Math.atan2(Math.abs(st.balls.vy[wall]), Math.abs(st.balls.vx[wall])) * 180 / Math.PI;
+    if (deg < 14 || deg > 76) phoneFail += 'ang' + id + ' ';
+  }
+});
+if (phoneFail) console.log('PHONE FAIL ' + phoneFail);
+console.log(phoneFail ? 'phone viewports failed' : 'phone viewports passed');
+if (failed || phoneFail || classicShares || levels.count() < 51) process.exit(1);

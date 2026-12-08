@@ -27,6 +27,21 @@
   var COLS = CONFIG.COLS;
   var ROWS = CONFIG.ROWS;
 
+  function cw(L) { return L.cellW || L.cell; }
+  function ch(L) { return L.cellH || L.cell; }
+
+  function steer(vx, vy) {
+    var min = (CONFIG.MIN_ANGLE_DEG || 15) * Math.PI / 180;
+    var sp = Math.sqrt(vx * vx + vy * vy);
+    if (sp < 1e-6) return { vx: Math.cos(min), vy: Math.sin(min) };
+    var ang = Math.atan2(Math.abs(vy), Math.abs(vx));
+    if (ang < min) ang = min;
+    else if (ang > Math.PI / 2 - min) ang = Math.PI / 2 - min;
+    var sx = vx < 0 ? -1 : 1;
+    var sy = vy < 0 ? -1 : 1;
+    return { vx: Math.cos(ang) * sx * sp, vy: Math.sin(ang) * sy * sp };
+  }
+
   function createBalls(max) {
     return {
       x: new Float32Array(max),
@@ -70,11 +85,12 @@
   function overlapsKind(state, x, y, kind) {
     var L = state.L;
     var rad = state.ballR;
-    var cell = L.cell;
-    var c0 = ((x - rad - L.fieldX) / cell) | 0;
-    var c1 = ((x + rad - L.fieldX) / cell) | 0;
-    var r0 = ((y - rad - L.fieldY) / cell) | 0;
-    var r1 = ((y + rad - L.fieldY) / cell) | 0;
+    var w = cw(L);
+    var h = ch(L);
+    var c0 = Math.floor((x - rad - L.fieldX) / w);
+    var c1 = Math.floor((x + rad - L.fieldX) / w);
+    var r0 = Math.floor((y - rad - L.fieldY) / h);
+    var r1 = Math.floor((y + rad - L.fieldY) / h);
     if (c0 < 0) c0 = 0;
     if (r0 < 0) r0 = 0;
     if (c1 >= COLS) c1 = COLS - 1;
@@ -104,7 +120,7 @@
    * starts in a floor ledge is placed above that ledge. */
   function nudgeFree(state, x, y) {
     if (!overlapsGray(state, x, y)) return { x: x, y: y };
-    var step = state.L.cell * 0.12;
+    var step = Math.min(cw(state.L), ch(state.L)) * 0.12;
     var ring, d, nx, ny;
     var dirs = [
       [0, -1], [-1, -1], [1, -1], [-1, 0], [1, 0],
@@ -125,7 +141,8 @@
     var i = allocBall(state);
     if (i < 0) return -1;
     var p = nudgeFree(state, x, y);
-    placeBall(state, i, p.x, p.y, vx, vy);
+    var aimed = steer(vx, vy);
+    placeBall(state, i, p.x, p.y, aimed.vx, aimed.vy);
     return i;
   }
 
@@ -171,8 +188,8 @@
     var c = index % COLS;
     var r = (index / COLS) | 0;
     var L = state.L;
-    var x = L.fieldX + (c + 0.5) * L.cell;
-    var y = L.fieldY + (r + 0.5) * L.cell;
+    var x = L.fieldX + (c + 0.5) * cw(L);
+    var y = L.fieldY + (r + 0.5) * ch(L);
     var kind = state.drops && state.drops[index];
     if (kind) spawnPickup(state, kind, x, y);
     else if (Math.random() < CONFIG.DROP_CHANCE) spawnPickup(state, weightedDrop(), x, y);
@@ -184,10 +201,12 @@
   }
 
   function circleHitsCell(nx, ny, rad, c, r, L) {
-    var x0 = L.fieldX + c * L.cell;
-    var y0 = L.fieldY + r * L.cell;
-    var nearestX = nx < x0 ? x0 : (nx > x0 + L.cell ? x0 + L.cell : nx);
-    var nearestY = ny < y0 ? y0 : (ny > y0 + L.cell ? y0 + L.cell : ny);
+    var w = cw(L);
+    var h = ch(L);
+    var x0 = L.fieldX + c * w;
+    var y0 = L.fieldY + r * h;
+    var nearestX = nx < x0 ? x0 : (nx > x0 + w ? x0 + w : nx);
+    var nearestY = ny < y0 ? y0 : (ny > y0 + h ? y0 + h : ny);
     var dx = nx - nearestX;
     var dy = ny - nearestY;
     return dx * dx + dy * dy <= rad * rad;
@@ -196,10 +215,12 @@
   function firstSolid(state, nx, ny, vx, vy) {
     var L = state.L;
     var rad = state.ballR;
-    var c0 = ((nx - rad - L.fieldX) / L.cell) | 0;
-    var c1 = ((nx + rad - L.fieldX) / L.cell) | 0;
-    var r0 = ((ny - rad - L.fieldY) / L.cell) | 0;
-    var r1 = ((ny + rad - L.fieldY) / L.cell) | 0;
+    var w = cw(L);
+    var h = ch(L);
+    var c0 = Math.floor((nx - rad - L.fieldX) / w);
+    var c1 = Math.floor((nx + rad - L.fieldX) / w);
+    var r0 = Math.floor((ny - rad - L.fieldY) / h);
+    var r1 = Math.floor((ny + rad - L.fieldY) / h);
     if (c0 < 0) c0 = 0;
     if (r0 < 0) r0 = 0;
     if (c1 >= COLS) c1 = COLS - 1;
@@ -215,10 +236,11 @@
         type = state.grid[index];
         if (type === CELL.OPEN) continue;
         if (!circleHitsCell(nx, ny, rad, c, r, L)) continue;
-        cx = L.fieldX + (c + 0.5) * L.cell - nx;
-        cy = L.fieldY + (r + 0.5) * L.cell - ny;
+        cx = L.fieldX + (c + 0.5) * w - nx;
+        cy = L.fieldY + (r + 0.5) * h - ny;
         dot = (cx * vx + cy * vy) / sp;
-        if (dot < 0) continue;
+        var inside = nx >= L.fieldX + c * w && nx <= L.fieldX + (c + 1) * w && ny >= L.fieldY + r * h && ny <= L.fieldY + (r + 1) * h;
+        if (dot < 0 && !inside) continue;
         if (dot > bestDot) {
           bestDot = dot;
           best = index;
@@ -232,11 +254,11 @@
   function sweepGrayFloor(state, x, y, nx, ny, vy) {
     var L = state.L;
     var rad = state.ballR;
-    var cell = L.cell;
+    var cellH = ch(L);
     var prevBottom = y + rad;
     var nextBottom = ny + rad;
     if (nextBottom <= prevBottom + 0.01) return null;
-    var steps = Math.ceil((nextBottom - prevBottom) / (cell * 0.5));
+    var steps = Math.ceil((nextBottom - prevBottom) / (cellH * 0.5));
     if (steps < 1) steps = 1;
     if (steps > 16) steps = 16;
     var bestTop = 1e9;
@@ -245,16 +267,16 @@
       t = s / steps;
       sx = x + (nx - x) * t;
       bottom = prevBottom + (nextBottom - prevBottom) * t;
-      c0 = ((sx - L.fieldX) / cell) | 0;
+      c0 = Math.floor((sx - L.fieldX) / cw(L));
       c1 = c0;
-      r = ((bottom - 0.01 - L.fieldY) / cell) | 0;
+      r = Math.floor((bottom - 0.01 - L.fieldY) / cellH);
       if (r < 0 || r >= ROWS) continue;
       if (c0 < 0) c0 = 0;
       if (c1 >= COLS) c1 = COLS - 1;
       for (c = c0; c <= c1; c++) {
         index = r * COLS + c;
         if (state.grid[index] !== CELL.GRAY) continue;
-        top = L.fieldY + r * cell;
+        top = L.fieldY + r * cellH;
         if (prevBottom <= top + 0.75 && nextBottom > top && top < bestTop) bestTop = top;
       }
     }
@@ -288,17 +310,21 @@
       var half = L.cell * 0.5;
       var gap = rad + 0.35;
       if (!broke) {
-        var ivx = vx;
-        var ivy = vy;
-        if (Math.abs(ivx) >= Math.abs(ivy)) {
-          vx = -ivx;
-          nx = ivx > 0 ? cx - half - gap : cx + half + gap;
-          ny = y + ivy * dt;
-        } else {
-          vy = -ivy;
-          ny = ivy > 0 ? cy - half - gap : cy + half + gap;
-          nx = x + ivx * dt;
-        }
+        var x0 = L.fieldX + c * cw(L);
+        var y0 = L.fieldY + r * ch(L);
+        var penL = (nx + rad) - x0;
+        var penR = (x0 + cw(L)) - (nx - rad);
+        var penT = (ny + rad) - y0;
+        var penB = (y0 + ch(L)) - (ny - rad);
+        var side = 'l';
+        var pen = penL;
+        if (penR < pen) { pen = penR; side = 'r'; }
+        if (penT < pen) { pen = penT; side = 't'; }
+        if (penB < pen) { side = 'b'; }
+        if (side === 'l') { nx = x0 - gap; vx = -Math.abs(vx); }
+        else if (side === 'r') { nx = x0 + cw(L) + gap; vx = Math.abs(vx); }
+        else if (side === 't') { ny = y0 - gap; vy = -Math.abs(vy); }
+        else { ny = y0 + ch(L) + gap; vy = Math.abs(vy); }
       } else {
         var glance = state.speed * 0.22;
         if (Math.abs(nx - cx) > Math.abs(ny - cy)) {
@@ -320,8 +346,8 @@
       ny = floor.ny;
       vy = floor.vy;
     }
-    var gc = ((nx - L.fieldX) / L.cell) | 0;
-    var gr = ((ny - L.fieldY) / L.cell) | 0;
+    var gc = Math.floor((nx - L.fieldX) / cw(L));
+    var gr = Math.floor((ny - L.fieldY) / ch(L));
     if (gr >= 0 && gr < ROWS && gc >= 0 && gc < COLS && state.grid[gr * COLS + gc] === CELL.GRAY) {
       var freed = nudgeFree(state, nx, ny);
       nx = freed.x;
@@ -331,20 +357,20 @@
     var barX1 = barX0 + (L.barrierW != null ? L.barrierW : L.canvasW);
     var barTop = L.barrierTop != null ? L.barrierTop : (L.blackBottom - L.safetyH);
     var barLimit = barTop - rad;
-    var deadLine = L.blackBottom - rad;
-    var overBar = nx + rad >= barX0 && nx - rad <= barX1;
     var crossedBar = (y <= barLimit && ny >= barLimit) || ny > barLimit;
-    if (state.safety > 0 && overBar && crossedBar) {
+    var onBar = nx + rad >= barX0 && nx - rad <= barX1;
+    if (state.safety > 0 && onBar && crossedBar) {
       ny = barLimit;
       vy = -Math.abs(vy);
-    } else if (state.safety <= 0 && ny > deadLine) {
+    } else if ((state.safety <= 0 && ny > barLimit) || ny > L.canvasH) {
       killBall(state, i);
       return;
     }
-    var sp = Math.sqrt(vx * vx + vy * vy) || 1;
+    var aimed = steer(vx, vy);
+    var sp = Math.sqrt(aimed.vx * aimed.vx + aimed.vy * aimed.vy) || 1;
     var keep = state.speed;
-    b.vx[i] = vx / sp * keep;
-    b.vy[i] = vy / sp * keep;
+    b.vx[i] = aimed.vx / sp * keep;
+    b.vy[i] = aimed.vy / sp * keep;
     b.x[i] = nx;
     b.y[i] = ny;
   }
@@ -365,8 +391,10 @@
     else if (offset > 1) offset = 1;
     var max = CONFIG.PADDLE_MAX_ANGLE * Math.PI / 180;
     var ang = -Math.PI / 2 + offset * max;
-    b.vx[i] = Math.cos(ang) * state.speed;
-    b.vy[i] = Math.sin(ang) * state.speed;
+    var aimed = steer(Math.cos(ang) * state.speed, Math.sin(ang) * state.speed);
+    var asp = Math.sqrt(aimed.vx * aimed.vx + aimed.vy * aimed.vy) || 1;
+    b.vx[i] = aimed.vx / asp * state.speed;
+    b.vy[i] = aimed.vy / asp * state.speed;
     b.y[i] = top - rad - 0.25;
   }
 
@@ -396,6 +424,7 @@
     destroyCell: destroyCell,
     stepBalls: stepBalls,
     spawnPickup: spawnPickup,
-    weightedDrop: weightedDrop
+    weightedDrop: weightedDrop,
+    steer: steer
   };
 });

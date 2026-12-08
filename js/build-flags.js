@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   var PB = root.PB = root.PB || {};
-  PB.BUILD = { debugUnlock: false, levelsOpen: false, testUnlockAll: false };
+  PB.BUILD = { debugUnlock: false, levelsOpen: false, testUnlockAll: false, buildLabel: '' };
   /* Derived from the object above so the test-APK rewrite can flip one field. */
   root.PRISMBURST_TEST_UNLOCK_ALL = PB.BUILD.testUnlockAll === true;
   PB.testUnlockAll = function () {

@@ -40,7 +40,7 @@
 
   function createMatch(level, opts) {
     opts = opts || {};
-    var L = cfgApi.layout();
+    var L = opts.layout || cfgApi.layout();
     var grid = new Uint8Array(level.grid);
     var drops = level.drops;
     var state = {
@@ -90,8 +90,8 @@
     var L = state.L;
     var pocket = state.level.pocket;
     var mouth = state.level.entrance != null ? state.level.entrance : (pocket && pocket.entrance ? pocket.entrance.col : 13);
-    var x = L.fieldX + (mouth + 0.5) * L.cell;
-    var y = L.blackTop + 1.2 * L.cell;
+    var x = L.fieldX + (mouth + 0.5) * (L.cellW || L.cell);
+    var y = L.blackTop + 1.2 * (L.cellH || L.cell);
     var vx = state.speed * 0.12;
     var vy = -Math.sqrt(state.speed * state.speed - vx * vx);
     var i = physics.allocBall(state);
@@ -103,7 +103,7 @@
     if (i < 0) return;
     var L = state.L;
     var mouthCol = state.level.entrance != null ? state.level.entrance : 13;
-    var mouth = L.fieldX + (mouthCol + 0.5) * L.cell;
+    var mouth = L.fieldX + (mouthCol + 0.5) * (L.cellW || L.cell);
     var ang = Math.atan2(L.blackTop - state.paddleTop, mouth - state.paddleX);
     var max = CONFIG.PADDLE_MAX_ANGLE * Math.PI / 180;
     var delta = ang + Math.PI / 2;
@@ -198,8 +198,14 @@
     if (state.audio) state.audio.reward();
   }
 
+  function spendSafety(state, dt) {
+    if (!(dt > 0) || !(state.safety > 0)) return state.safety;
+    state.safety = Math.max(0, state.safety - dt);
+    return state.safety;
+  }
+
   function stepPickups(state, dt) {
-    var fall = CONFIG.PICKUP_FALL_CELLS * state.L.cell * dt;
+    var fall = CONFIG.PICKUP_FALL_CELLS * (state.L.cellH || state.L.cell) * dt;
     var rad = state.L.pickupR;
     var list = state.pickups;
     var i, p, mid;
@@ -251,7 +257,6 @@
     if (state.won || state.lost) return;
     state.t += dt;
     state.hit = 0;
-    if (state.safety > 0) state.safety = Math.max(0, state.safety - dt);
     if (state.demo) driveDemo(state);
     physics.stepBalls(state, dt);
     stepPickups(state, dt);
@@ -306,6 +311,7 @@
     spawnCluster: spawnCluster,
     multiplyBalls: multiplyBalls,
     applyPickup: applyPickup,
+    spendSafety: spendSafety,
     CELL: CELL
   };
 });

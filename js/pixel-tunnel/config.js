@@ -41,6 +41,8 @@
     PADDLE_W_CELLS: 10,
     PADDLE_H_CELLS: 1,
     PADDLE_MAX_ANGLE: 60,
+    /* Keep every bounce at least this far from a pure horizontal or vertical. */
+    MIN_ANGLE_DEG: 15,
 
     PICKUP_FALL_CELLS: 7.5,
     PICKUP_DIAMETER_CELLS: 2.4,
@@ -115,6 +117,8 @@
     var canvasH = Math.ceil(blackBottom + cell * 0.75);
     return {
       cell: cell,
+      cellW: cell,
+      cellH: cell,
       fieldX: fieldX,
       fieldY: fieldY,
       fieldW: fieldW,
@@ -139,43 +143,71 @@
     };
   }
 
-  /* Fit the same vertical proportions into a viewport of the given aspect.
-   * The gap fraction is a share of height, so it holds on tall phones. */
-  function layoutForAspect(aspectW, aspectH) {
-    var base = layout();
-    var viewH = 1000;
-    var viewW = viewH * aspectW / aspectH;
-    var sy = viewH / base.canvasH;
-    var sx = viewW / base.canvasW;
+  /* Real pixel layout for a phone stage. The barrier is the full stage width. */
+  function layoutForView(viewW, viewH) {
+    viewW = Math.max(160, Math.round(viewW));
+    viewH = Math.max(240, Math.round(viewH));
+    var margin = Math.max(2, Math.round(viewW * 0.015));
+    var top = Math.max(18, Math.round(viewH * 0.035));
+    var play = viewH - top;
+    var gapPx = Math.round(CONFIG.GAP_RATIO * play);
+    var tail = Math.round(play * 0.055);
+    var fieldHWant = play - gapPx - tail;
+    var fieldWWant = viewW - margin * 2;
+    var cellW = Math.max(3, Math.floor(fieldWWant / CONFIG.COLS));
+    var cellH = Math.max(3, Math.floor(fieldHWant / CONFIG.ROWS));
+    var fieldW = cellW * CONFIG.COLS;
+    var fieldH = cellH * CONFIG.ROWS;
+    var fieldX = Math.floor((viewW - fieldW) / 2);
+    var fieldY = top;
+    var blackTop = fieldY + fieldH;
+    var paddleH = Math.max(4, Math.round(cellH * 0.45));
+    var safetyH = Math.max(4, Math.round(Math.min(cellW, cellH) * 0.2));
+    var remain = viewH - blackTop;
+    if (gapPx > remain - paddleH - safetyH - 6) gapPx = Math.max(4, remain - paddleH - safetyH - 6);
+    var paddleTop = blackTop + gapPx;
+    var barrierTop = Math.min(viewH - safetyH - 2, paddleTop + paddleH + Math.max(2, Math.round(cellH * 0.12)));
+    var blackBottom = barrierTop + safetyH;
+    if (blackBottom > viewH - 1) {
+      blackBottom = viewH - 1;
+      barrierTop = blackBottom - safetyH;
+    }
     return {
-      cell: base.cell * sy,
-      fieldX: base.fieldX * sx,
-      fieldY: base.fieldY * sy,
-      fieldW: base.fieldW * sx,
-      fieldH: base.fieldH * sy,
-      blackTop: base.blackTop * sy,
-      blackBottom: base.blackBottom * sy,
+      cell: cellW,
+      cellW: cellW,
+      cellH: cellH,
+      fieldX: fieldX,
+      fieldY: fieldY,
+      fieldW: fieldW,
+      fieldH: fieldH,
+      blackTop: blackTop,
+      blackBottom: blackBottom,
       canvasW: viewW,
       canvasH: viewH,
-      paddleTop: base.paddleTop * sy,
-      paddleW: base.paddleW * sx,
-      paddleH: base.paddleH * sy,
-      speed: base.speed * sy,
-      ballR: base.ballR * sy,
-      pickupR: base.pickupR * sy,
-      roseY: base.roseY * sy,
-      roseH: base.roseH * sy,
-      safetyH: base.safetyH * sy,
+      paddleTop: paddleTop,
+      paddleW: CONFIG.PADDLE_W_CELLS * cellW,
+      paddleH: paddleH,
+      speed: CONFIG.BALL_SPEED_CELLS * cellW,
+      ballR: CONFIG.BALL_DIAMETER_CELLS * cellW * 0.5,
+      pickupR: CONFIG.PICKUP_DIAMETER_CELLS * cellW * 0.5,
+      roseY: Math.max(2, Math.round(top * 0.12)),
+      roseH: Math.max(5, Math.round(top * 0.38)),
+      safetyH: safetyH,
       barrierX: 0,
       barrierW: viewW,
-      barrierTop: base.barrierTop * sy
+      barrierTop: barrierTop
     };
+  }
+
+  function layoutForAspect(aspectW, aspectH) {
+    return layoutForView(Math.round(aspectW * 80), Math.round(aspectH * 80));
   }
 
   return {
     CELL: CELL,
     CONFIG: CONFIG,
     layout: layout,
+    layoutForView: layoutForView,
     layoutForAspect: layoutForAspect
   };
 });

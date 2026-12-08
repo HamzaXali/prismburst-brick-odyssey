@@ -47,6 +47,8 @@ jobs:
         run: node scripts/copy-web.js
 
       - name: Enable the debug-only level unlock
+        env:
+          GITHUB_SHA: ${{ github.sha }}
         run: node scripts/write-build-flag.js www/js/build-flags.js --test-unlock-all
 
       - name: Sync Capacitor Android project
